@@ -137,7 +137,8 @@ namespace NzbDrone.Core.MediaFiles.EpisodeImport
 
                         // Release only these episodes. A multi-episode review file keeps the
                         // episodes that this grab does not replace, and its staged file.
-                        _reviewItemService.RemoveForEpisodes(episodeIds);
+                        // Keep original applies only when a rescan adopts over a file already in the series folder.
+                        _reviewItemService.RemoveForEpisodes(episodeIds, localEpisode.Path);
 
                         var reviewPath = _episodeFileMover.StageEpisodeFile(episodeFile, localEpisode, copyOnly, true);
 

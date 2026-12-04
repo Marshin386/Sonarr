@@ -62,7 +62,7 @@ Then open `http://<host>:8989`. Under **Settings → Media Management → Import
 | Image tag | When to use it |
 | --- | --- |
 | `latest` | Default branch (`develop`) |
-| `v<version>` | A published release tag, for example `v5.9.1-review.1` |
+| `v<version>` | A published release tag, for example `v5.9.1-review.2` |
 | `testing` | Non-default branches only |
 | `sha-<commit>` | Pin a specific build |
 

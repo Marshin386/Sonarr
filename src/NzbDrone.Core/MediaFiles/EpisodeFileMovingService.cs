@@ -37,6 +37,7 @@ namespace NzbDrone.Core.MediaFiles
         private readonly IRootFolderService _rootFolderService;
         private readonly IEventAggregator _eventAggregator;
         private readonly IConfigService _configService;
+        private readonly IRecycleBinProvider _recycleBinProvider;
         private readonly Logger _logger;
 
         public EpisodeFileMovingService(IEpisodeService episodeService,
@@ -49,6 +50,7 @@ namespace NzbDrone.Core.MediaFiles
                                 IRootFolderService rootFolderService,
                                 IEventAggregator eventAggregator,
                                 IConfigService configService,
+                                IRecycleBinProvider recycleBinProvider,
                                 Logger logger)
         {
             _episodeService = episodeService;
@@ -61,6 +63,7 @@ namespace NzbDrone.Core.MediaFiles
             _rootFolderService = rootFolderService;
             _eventAggregator = eventAggregator;
             _configService = configService;
+            _recycleBinProvider = recycleBinProvider;
             _logger = logger;
         }
 
@@ -129,15 +132,17 @@ namespace NzbDrone.Core.MediaFiles
                 throw new InvalidOperationException("Review destination is the same as the source file.");
             }
 
-            if (_diskProvider.FileExists(destinationFilePath))
+            if (!replaceExisting)
             {
-                if (!replaceExisting)
+                if (_diskProvider.FileExists(destinationFilePath))
                 {
                     throw new DestinationAlreadyExistsException($"Destination {destinationFilePath} already exists.");
                 }
-
-                _logger.Debug("Replacing existing review file: {0}", destinationFilePath);
-                _diskProvider.DeleteFile(destinationFilePath);
+            }
+            else
+            {
+                // Replace the unadopted review copy, including a " (1)" sibling, and keep the normal name.
+                ReviewCopyCleaner.RecycleCopies(_configService.ReviewLocation, destinationFilePath, sourcePath, _diskProvider, _recycleBinProvider, _logger);
             }
 
             TransferMode mode;
@@ -153,7 +158,7 @@ namespace NzbDrone.Core.MediaFiles
                 _logger.Debug("Moving episode file to review location: {0} to {1}", sourcePath, destinationFilePath);
             }
 
-            _diskTransferService.TransferFile(sourcePath, destinationFilePath, mode);
+            _diskTransferService.TransferFile(sourcePath, destinationFilePath, mode, replaceExisting);
             _mediaFileAttributeService.SetFilePermissions(destinationFilePath);
 
             return destinationFilePath;

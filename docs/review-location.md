@@ -18,7 +18,7 @@ A staged file is saved as:
 
 That is `{review folder}/{current series folder name}/{season folder}/{episode file name}`.
 
-Sonarr marks the download imported and does not create an episode file yet. The episode shows **In review**. RSS sync and automatic searches will not grab another release for it. Interactive Search still can. Grabbing again replaces that episode's review item.
+Sonarr marks the download imported and does not create an episode file yet. The episode shows **In review**. RSS sync and automatic searches will not grab another release for it. Interactive Search still can. Grabbing again replaces that episode's review item and removes the previous file in the review folder, including a copy saved with a ` (1)` suffix. The new file keeps the normal name.
 
 **Keep original file on upgrade** is off by default. Leave it off to recycle the previous episode file when a reviewed copy is adopted over one you already have. Turn it on to leave that previous file on disk. Sonarr stops tracking it, so a later scan does not import it again.
 

@@ -17,13 +17,13 @@ WORKDIR /src
 COPY . .
 COPY --from=ui /src/_output/UI /tmp/UI
 # Upstream build.sh replaces AssemblyVersion (the 10.0.0.* dev placeholder) before
-# publish. System.Version cannot store 5.9.1-review.1, so the numeric assembly
+# publish. System.Version cannot store 5.9.1-review.2, so the numeric assembly
 # version is 5.9.1.1 and InformationalVersion carries the fork string the UI shows.
 RUN set -eu; \
     FORK_VERSION="$(tr -d '[:space:]' < distribution/fork-version)"; \
     ASSEMBLY_VERSION="$(printf '%s\n' "${FORK_VERSION}" | sed -nE 's/^([0-9]+\.[0-9]+\.[0-9]+)-[A-Za-z0-9]+\.([0-9]+)$/\1.\2/p')"; \
     if [ -z "${ASSEMBLY_VERSION}" ]; then \
-        echo "distribution/fork-version must look like 5.9.1-review.1" >&2; \
+        echo "distribution/fork-version must look like 5.9.1-review.2" >&2; \
         exit 1; \
     fi; \
     case "${TARGETARCH}" in \

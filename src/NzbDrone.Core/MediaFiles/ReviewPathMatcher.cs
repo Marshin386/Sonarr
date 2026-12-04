@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text.RegularExpressions;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.Extensions;
 
@@ -7,6 +9,8 @@ namespace NzbDrone.Core.MediaFiles
 {
     public static class ReviewPathMatcher
     {
+        private static readonly Regex DuplicateSuffixRegex = new Regex(@"^( \(\d+\))+$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
         public static bool IsAdoptionMatch(string seriesPath, string libraryFilePath, string reviewPath, string reviewRoot)
         {
             if (seriesPath.IsNullOrWhiteSpace() || libraryFilePath.IsNullOrWhiteSpace() || reviewPath.IsNullOrWhiteSpace())
@@ -48,6 +52,61 @@ namespace NzbDrone.Core.MediaFiles
         public static string NormalizeRelative(string path)
         {
             return path.Replace('\\', '/').Trim('/');
+        }
+
+        // Child-of check on normalized paths. A raw prefix would treat /review-extra as inside /review.
+        public static bool IsUnderDirectory(string directory, string path)
+        {
+            if (directory.IsNullOrWhiteSpace() || path.IsNullOrWhiteSpace())
+            {
+                return false;
+            }
+
+            var root = new OsPath(directory);
+            var child = new OsPath(path);
+
+            if (root.IsEmpty || child.IsEmpty)
+            {
+                return false;
+            }
+
+            return root.FullPath.IsParentPath(child.FullPath);
+        }
+
+        public static bool IsDuplicateOf(string canonicalPath, string candidatePath)
+        {
+            if (canonicalPath.IsNullOrWhiteSpace() || candidatePath.IsNullOrWhiteSpace())
+            {
+                return false;
+            }
+
+            var canonical = new OsPath(canonicalPath);
+            var candidate = new OsPath(candidatePath);
+
+            if (canonical.IsEmpty || candidate.IsEmpty || !canonical.Directory.Equals(candidate.Directory, true))
+            {
+                return false;
+            }
+
+            var stem = Path.GetFileNameWithoutExtension(canonical.FileName);
+            var other = Path.GetFileNameWithoutExtension(candidate.FileName);
+
+            if (stem.IsNullOrWhiteSpace() || other.IsNullOrWhiteSpace())
+            {
+                return false;
+            }
+
+            if (stem.Equals(other, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            if (other.Length <= stem.Length || !other.StartsWith(stem, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            return DuplicateSuffixRegex.IsMatch(other.AsSpan(stem.Length));
         }
 
         public static string Stem(string relativePath)
