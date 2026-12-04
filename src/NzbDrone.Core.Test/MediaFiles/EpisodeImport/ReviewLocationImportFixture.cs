@@ -179,6 +179,26 @@ namespace NzbDrone.Core.Test.MediaFiles.EpisodeImport
         }
 
         [Test]
+        public void should_leave_an_adopted_series_file_when_keep_original_is_on()
+        {
+            GivenReviewEnabled();
+            Mocker.GetMock<IConfigService>().SetupGet(config => config.KeepOriginalFile).Returns(true);
+            _episode.EpisodeFileId = _existingFile.Id;
+            _episode.EpisodeFile = _existingFile;
+
+            var result = Import(NewEpisode());
+
+            result.Result.Should().Be(ImportResultType.Imported);
+            result.StagedForReview.Should().BeTrue();
+            result.EpisodeFile.Should().BeNull();
+            _episode.EpisodeFileId.Should().Be(_existingFile.Id);
+
+            Mocker.GetMock<IReviewItemService>().Verify(service => service.RemoveForEpisodes(It.Is<IEnumerable<int>>(ids => ids.Contains(_episode.Id)), _downloadPath), Times.Once());
+            Mocker.GetMock<IUpgradeMediaFiles>().Verify(service => service.UpgradeEpisodeFile(It.IsAny<EpisodeFile>(), It.IsAny<LocalEpisode>(), It.IsAny<bool>()), Times.Never());
+            Mocker.GetMock<IMediaFileService>().Verify(service => service.Delete(It.IsAny<EpisodeFile>(), It.IsAny<DeleteMediaFileReason>()), Times.Never());
+        }
+
+        [Test]
         public void should_replace_an_existing_review_item_when_the_episode_is_imported_again()
         {
             GivenReviewEnabled();
@@ -186,7 +206,7 @@ namespace NzbDrone.Core.Test.MediaFiles.EpisodeImport
             var result = Import(NewEpisode());
 
             result.Result.Should().Be(ImportResultType.Imported);
-            Mocker.GetMock<IReviewItemService>().Verify(service => service.RemoveForEpisodes(It.Is<IEnumerable<int>>(ids => ids.SequenceEqual(new[] { _episode.Id }))), Times.Once());
+            Mocker.GetMock<IReviewItemService>().Verify(service => service.RemoveForEpisodes(It.Is<IEnumerable<int>>(ids => ids.SequenceEqual(new[] { _episode.Id })), _downloadPath), Times.Once());
             Mocker.GetMock<IMoveEpisodeFiles>().Verify(service => service.StageEpisodeFile(It.IsAny<EpisodeFile>(), It.IsAny<LocalEpisode>(), false, true), Times.Once());
             Mocker.GetMock<IReviewItemService>().Verify(service => service.Add(It.Is<ReviewItem>(item => item.EpisodeIds.SequenceEqual(new[] { _episode.Id }))), Times.Once());
         }

@@ -3,7 +3,7 @@ name: Docker image
 # Publishes ghcr.io/marshin386/sonarr.
 # Non-default branches: testing, the branch name, and sha-<commit>.
 # develop: latest and sha-<commit>. testing stays off the default branch.
-# A published tag such as v5.9.1-review.1 is published under that exact name.
+# A published tag such as v5.9.1-review.2 is published under that exact name.
 on:
   push:
     branches:

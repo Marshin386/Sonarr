@@ -1,9 +1,8 @@
-using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
+using NLog;
 using NzbDrone.Common.Disk;
-using NzbDrone.Common.Extensions;
+using NzbDrone.Core.Configuration;
 using NzbDrone.Core.MediaFiles.Events;
 using NzbDrone.Core.Messaging.Events;
 
@@ -25,19 +24,31 @@ namespace NzbDrone.Core.MediaFiles
         Dictionary<int, ReviewEpisodeState> GetStatesByEpisodeId();
         void Delete(int id);
         void RemoveForEpisodes(IEnumerable<int> episodeIds);
+        void RemoveForEpisodes(IEnumerable<int> episodeIds, string preservePath);
     }
 
     public class ReviewItemService : IReviewItemService
     {
         private readonly IReviewItemRepository _repository;
         private readonly IDiskProvider _diskProvider;
+        private readonly IRecycleBinProvider _recycleBinProvider;
+        private readonly IConfigService _configService;
         private readonly IEventAggregator _eventAggregator;
+        private readonly Logger _logger;
 
-        public ReviewItemService(IReviewItemRepository repository, IDiskProvider diskProvider, IEventAggregator eventAggregator)
+        public ReviewItemService(IReviewItemRepository repository,
+                                 IDiskProvider diskProvider,
+                                 IRecycleBinProvider recycleBinProvider,
+                                 IConfigService configService,
+                                 IEventAggregator eventAggregator,
+                                 Logger logger)
         {
             _repository = repository;
             _diskProvider = diskProvider;
+            _recycleBinProvider = recycleBinProvider;
+            _configService = configService;
             _eventAggregator = eventAggregator;
+            _logger = logger;
         }
 
         public ReviewItem Add(ReviewItem item)
@@ -101,6 +112,11 @@ namespace NzbDrone.Core.MediaFiles
 
         public void RemoveForEpisodes(IEnumerable<int> episodeIds)
         {
+            RemoveForEpisodes(episodeIds, null);
+        }
+
+        public void RemoveForEpisodes(IEnumerable<int> episodeIds, string preservePath)
+        {
             var ids = episodeIds?.ToHashSet() ?? new HashSet<int>();
 
             if (ids.Count == 0)
@@ -129,7 +145,8 @@ namespace NzbDrone.Core.MediaFiles
                 if (remaining.Count == 0)
                 {
                     // The whole file is being replaced. A multi-episode file stays until every episode is released.
-                    DeleteFilesMatchingName(item.ReviewPath);
+                    // Keep original applies only to an adopted file in the series folder, not to this review copy.
+                    ReviewCopyCleaner.RecycleCopies(_configService.ReviewLocation, item.ReviewPath, preservePath, _diskProvider, _recycleBinProvider, _logger);
                     _repository.Delete(item.Id);
                 }
                 else
@@ -140,30 +157,6 @@ namespace NzbDrone.Core.MediaFiles
             }
 
             Publish(changedEpisodeIds);
-        }
-
-        private void DeleteFilesMatchingName(string reviewPath)
-        {
-            if (reviewPath.IsNullOrWhiteSpace())
-            {
-                return;
-            }
-
-            var directory = Path.GetDirectoryName(reviewPath);
-            var stem = Path.GetFileNameWithoutExtension(reviewPath);
-
-            if (directory.IsNullOrWhiteSpace() || stem.IsNullOrWhiteSpace() || !_diskProvider.FolderExists(directory))
-            {
-                return;
-            }
-
-            foreach (var file in _diskProvider.GetFiles(directory, false))
-            {
-                if (stem.Equals(Path.GetFileNameWithoutExtension(file), StringComparison.OrdinalIgnoreCase))
-                {
-                    _diskProvider.DeleteFile(file);
-                }
-            }
         }
 
         private void Publish(IEnumerable<int> episodeIds)
